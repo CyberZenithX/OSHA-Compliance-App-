@@ -102,6 +102,10 @@ cp .env.example .env.local   # fill in your keys
 npm run dev
 ```
 
+> **Not a developer?** [SETUP.md](./SETUP.md) walks through the same thing
+> step by step — installing Node, getting each API key, and a test checklist
+> to confirm everything works.
+
 Required environment variables (see `.env.example`):
 
 | Variable | Where used | Notes |
