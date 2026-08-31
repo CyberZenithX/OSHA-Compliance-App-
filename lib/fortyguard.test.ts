@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's built-in type-stripping test runner requires the explicit .ts extension.
-import { buildEnvironmentalRequest, buildHeatmapRequest, currentHourAtAoi, extractHeatmapTemperature, FortyGuardError, parseEnvironmentalResult } from "./fortyguard.ts";
+import { buildEnvironmentalRequest, buildHeatmapRequest, currentHourAtAoi, extractHeatmapTemperature, FortyGuardError, isWithinServiceArea, parseEnvironmentalResult } from "./fortyguard.ts";
 
 const riverside = { lat: 33.9806, lon: -117.3755 };
 const dateTime = currentHourAtAoi(new Date("2026-08-31T03:34:00.000Z"));
@@ -41,16 +41,80 @@ function isFortyGuardError(error: unknown, code: FortyGuardError["code"]): boole
 }
 
 test("currentHourAtAoi formats DST-aware California wall time", () => {
+  // Mid-summer: PDT is UTC-7.
   assert.deepEqual(currentHourAtAoi(new Date("2026-08-31T12:34:00.000Z")), {
     start_date: "2026-08-31",
     start_time: "05:00",
     filter_type: 1,
   });
+  // Mid-winter: PST is UTC-8. A hardcoded offset would get one of these wrong.
   assert.deepEqual(currentHourAtAoi(new Date("2026-01-15T12:34:00.000Z")), {
     start_date: "2026-01-15",
     start_time: "04:00",
     filter_type: 1,
   });
+});
+
+test("currentHourAtAoi follows the spring-forward transition", () => {
+  // 2026-03-08: California skips 02:00 local, jumping 01:59 PST to 03:00 PDT.
+  // The hour must change by two across a one-minute step in real time.
+  assert.deepEqual(currentHourAtAoi(new Date("2026-03-08T09:59:00.000Z")), {
+    start_date: "2026-03-08",
+    start_time: "01:00",
+    filter_type: 1,
+  });
+  assert.deepEqual(currentHourAtAoi(new Date("2026-03-08T10:00:00.000Z")), {
+    start_date: "2026-03-08",
+    start_time: "03:00",
+    filter_type: 1,
+  });
+});
+
+test("currentHourAtAoi follows the fall-back transition", () => {
+  // 2026-11-01: 01:00 local occurs twice, once on PDT and again on PST. Both
+  // instants are a legitimate 01:00 wall clock, which is what FortyGuard wants.
+  assert.deepEqual(currentHourAtAoi(new Date("2026-11-01T08:30:00.000Z")), {
+    start_date: "2026-11-01",
+    start_time: "01:00",
+    filter_type: 1,
+  });
+  assert.deepEqual(currentHourAtAoi(new Date("2026-11-01T09:30:00.000Z")), {
+    start_date: "2026-11-01",
+    start_time: "01:00",
+    filter_type: 1,
+  });
+  // The hour after the repeat resumes on PST (UTC-8).
+  assert.deepEqual(currentHourAtAoi(new Date("2026-11-01T10:30:00.000Z")), {
+    start_date: "2026-11-01",
+    start_time: "02:00",
+    filter_type: 1,
+  });
+});
+
+test("currentHourAtAoi takes start_date from the AOI, never from UTC", () => {
+  // Late evening in California is already the next day in UTC. Reading the
+  // date off the UTC timestamp would send tomorrow's date with tonight's hour.
+  assert.deepEqual(currentHourAtAoi(new Date("2026-08-31T06:30:00.000Z")), {
+    start_date: "2026-08-30",
+    start_time: "23:00",
+    filter_type: 1,
+  });
+  // The same rollover across a year boundary.
+  assert.deepEqual(currentHourAtAoi(new Date("2026-01-01T07:30:00.000Z")), {
+    start_date: "2025-12-31",
+    start_time: "23:00",
+    filter_type: 1,
+  });
+});
+
+test("isWithinServiceArea gates every request before an AOI-local hour is built", () => {
+  assert.equal(isWithinServiceArea(riverside.lat, riverside.lon), true);
+  assert.equal(isWithinServiceArea(40.7128, -74.006), false); // New York
+  assert.equal(isWithinServiceArea(Number.NaN, riverside.lon), false);
+  // Known gap: a rectangle cannot trace the Colorado River, so this admits a
+  // strip of western Arizona, which is America/Phoenix and skips DST. From
+  // November to March the AOI-local hour is one behind there. See CA_BOUNDS.
+  assert.equal(isWithinServiceArea(34.4839, -114.3225), true); // Lake Havasu City, AZ
 });
 
 test("buildHeatmapRequest creates a closed, metre-derived AOI safely below the plan limit", () => {

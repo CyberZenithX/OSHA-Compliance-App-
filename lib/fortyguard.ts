@@ -51,9 +51,14 @@ export const ENVIRONMENTAL_ANALYSES = [
 
 // Rough California bounding box. FortyGuard only serves US locations; this
 // also matches the product's CA-only scope and avoids spending API credits
-// on out-of-range pins.
+// on out-of-range pins. Enforced by isWithinServiceArea, which every request
+// passes through before any date_time is built.
 const CA_BOUNDS = { minLat: 32.0, maxLat: 42.5, minLon: -125.0, maxLon: -113.8 };
-// TODO: Derive the IANA timezone from the AOI if FortyGuard coverage expands beyond California.
+// TODO: Derive the IANA timezone from the AOI rather than assuming one.
+// A rectangle cannot trace the Colorado River, so these bounds also admit a
+// strip of western Arizona (e.g. Lake Havasu City, 34.4839/-114.3225), which
+// is America/Phoenix and does not observe DST. Between early November and
+// early March, America/Los_Angeles is an hour behind true local time there.
 const AOI_TIME_ZONE = "America/Los_Angeles";
 
 export class FortyGuardError extends Error {
@@ -152,21 +157,57 @@ export function isWithinServiceArea(lat: number, lon: number): boolean {
   );
 }
 
+let aoiHourFormatter: Intl.DateTimeFormat | null = null;
+
+/**
+ * Builds (once) the AOI-local formatter, refusing to run on a runtime that
+ * cannot honour the IANA zone. A build without full ICU timezone data either
+ * throws on construction or silently resolves the zone to UTC; the silent case
+ * would put a seven-hour error into a compliance determination with no visible
+ * symptom, so it is checked explicitly rather than trusted.
+ */
+function getAoiHourFormatter(): Intl.DateTimeFormat {
+  if (aoiHourFormatter) return aoiHourFormatter;
+
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: AOI_TIME_ZONE,
+      calendar: "iso8601",
+      numberingSystem: "latn",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hourCycle: "h23",
+    });
+  } catch {
+    throw new FortyGuardError(
+      "UNKNOWN",
+      `This runtime rejected the ${AOI_TIME_ZONE} timezone; it needs a Node build with full ICU timezone data.`,
+    );
+  }
+
+  const resolved = formatter.resolvedOptions().timeZone;
+  if (resolved !== AOI_TIME_ZONE) {
+    throw new FortyGuardError(
+      "UNKNOWN",
+      `This runtime silently resolved ${AOI_TIME_ZONE} to ${resolved}; it needs a Node build with full ICU timezone data.`,
+    );
+  }
+
+  aoiHourFormatter = formatter;
+  return formatter;
+}
+
 // FortyGuard interprets date_time as local time at the queried AOI, confirmed via support 2026-08-31 — do not convert to UTC.
 export function currentHourAtAoi(now = new Date()): FGDateTime {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: AOI_TIME_ZONE,
-    calendar: "iso8601",
-    numberingSystem: "latn",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
+  const parts = getAoiHourFormatter().formatToParts(now);
   const part = (type: Intl.DateTimeFormatPartTypes): string => {
     const value = parts.find((item) => item.type === type)?.value;
-    if (!value) throw new Error(`Unable to format FortyGuard AOI-local ${type}.`);
+    if (!value) {
+      throw new FortyGuardError("UNKNOWN", `Unable to format FortyGuard AOI-local ${type}.`);
+    }
     return value;
   };
 
