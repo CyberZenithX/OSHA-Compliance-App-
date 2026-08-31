@@ -61,7 +61,9 @@ export default function ComplianceAlert({
 
       {result.status !== "DATA_UNAVAILABLE" && (
         <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="text-3xl font-bold tabular-nums text-foreground">{result.primaryValueF}°F</span>
+          <span className="text-3xl font-bold tabular-nums text-foreground">
+            {result.primaryValueF === null ? "—" : Math.round(result.primaryValueF)}°F
+          </span>
           {result.thresholdF !== undefined && (
             <span className="text-sm text-muted">
               {result.thresholdF}°F {result.status === "NORMAL" ? "shade threshold" : "threshold"}
