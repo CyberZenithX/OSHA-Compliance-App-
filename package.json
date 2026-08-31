@@ -7,13 +7,18 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test lib/fortyguard.test.ts"
+    "test": "node --experimental-strip-types --test lib/fortyguard.test.ts",
+    "db:push": "node --experimental-strip-types --env-file=.env.local scripts/db-push.ts",
+    "db:seed": "node --experimental-strip-types --env-file=.env.local scripts/seed.ts"
   },
   "dependencies": {
+    "jose": "^6.2.10",
     "mapbox-gl": "^3.29.0",
     "next": "16.3.3",
+    "postgres": "^3.4.9",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "recharts": "^3.10.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

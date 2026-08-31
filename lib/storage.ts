@@ -1,56 +1,34 @@
 /**
- * Local/session persistence for the MVP. No backend database — a single
- * supervisor's worksite and compliance event log live in localStorage so
- * a page refresh keeps the monitoring session intact.
+ * Small browser-only helpers. Worksite and compliance state now live in the
+ * database (see lib/db/*), not localStorage — the only thing kept here is the
+ * "last viewed worksite" convenience so the dashboard can jump you back.
  */
 
-import type { ComplianceEvent, Worksite } from "./types";
-
-const WORKSITE_KEY = "heat-compliance:worksite";
-const EVENTS_KEY = "heat-compliance:events";
+const LAST_WORKSITE_KEY = "mercury:last-worksite";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
 }
 
-export function loadWorksite(): Worksite | null {
+export function newId(): string {
+  if (isBrowser() && "randomUUID" in window.crypto) return window.crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function getLastWorksiteId(): string | null {
   if (!isBrowser()) return null;
   try {
-    const raw = window.localStorage.getItem(WORKSITE_KEY);
-    return raw ? (JSON.parse(raw) as Worksite) : null;
+    return window.localStorage.getItem(LAST_WORKSITE_KEY);
   } catch {
     return null;
   }
 }
 
-export function saveWorksite(worksite: Worksite): void {
+export function setLastWorksiteId(id: string): void {
   if (!isBrowser()) return;
-  window.localStorage.setItem(WORKSITE_KEY, JSON.stringify(worksite));
-}
-
-export function clearWorksite(): void {
-  if (!isBrowser()) return;
-  window.localStorage.removeItem(WORKSITE_KEY);
-}
-
-export function loadEvents(): ComplianceEvent[] {
-  if (!isBrowser()) return [];
   try {
-    const raw = window.localStorage.getItem(EVENTS_KEY);
-    return raw ? (JSON.parse(raw) as ComplianceEvent[]) : [];
+    window.localStorage.setItem(LAST_WORKSITE_KEY, id);
   } catch {
-    return [];
+    // ignore
   }
-}
-
-export function saveEvents(events: ComplianceEvent[]): void {
-  if (!isBrowser()) return;
-  window.localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
-}
-
-export function newId(): string {
-  if (isBrowser() && "randomUUID" in window.crypto) {
-    return window.crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }

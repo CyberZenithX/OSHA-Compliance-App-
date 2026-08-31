@@ -79,6 +79,7 @@ export type ComplianceResult = {
 export type ComplianceEventType =
   | "CONDITION_CHECK"
   | "ALERT_TRIGGERED"
+  | "STATUS_CLEARED"
   | "ACTION_ACKNOWLEDGED"
   /** A single required action from the checklist, confirmed as done by the supervisor. */
   | "ACTION_COMPLETED"
@@ -113,6 +114,26 @@ export type AlertGenerationInput = {
   status: ComplianceStatus;
   actions: string[];
   regulation: string;
+};
+
+export type DashboardWorksite = {
+  id: string;
+  name: string;
+  workplace: Workplace;
+  industry: Industry;
+  latitude: number;
+  longitude: number;
+  temperatureF: number | null;
+  observedAt: string | null;
+  status: ComplianceStatus;
+  severity: ComplianceSeverity;
+  title: string;
+};
+
+export type DashboardData = {
+  worksites: DashboardWorksite[];
+  recentEvents: (ComplianceEvent & { worksiteName?: string })[];
+  stats: { worksiteCount: number; monitored: number; activeAlerts: number; eventsThisWeek: number };
 };
 
 export const DEMO_SCENARIO_IDS = [

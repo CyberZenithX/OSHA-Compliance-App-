@@ -1,7 +1,9 @@
 # Mercury — OSHA Heat Compliance App
 
-A lean, hackathon-ready web app that helps a single worksite supervisor monitor
-heat conditions and know exactly what Cal/OSHA requires them to do about it.
+A web app that helps worksite supervisors monitor heat conditions across their
+sites and know exactly what Cal/OSHA requires them to do about it. Accounts,
+multiple worksites, a Postgres-backed activity record, and a marketing site sit
+on top of a deterministic Cal/OSHA rules engine.
 
 > Live worksite conditions → deterministic Cal/OSHA rule → immediate
 > supervisor action → timestamped evidence.
@@ -98,49 +100,89 @@ live reading.
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in your keys
+cp .env.example .env.local        # fill in your keys + DATABASE_URL
+npm run db:push                   # apply schema.sql to the database
+npm run db:seed                   # seed the demo org (demo@mercury.app / demo1234)
 npm run dev
 ```
 
-> **Not a developer?** [SETUP.md](./SETUP.md) walks through the same thing
-> step by step — installing Node, getting each API key, and a test checklist
-> to confirm everything works.
+Then open `http://localhost:3000` and either **"Enter demo workspace"** on the
+login page or create a new workspace.
+
+> **Not a developer?** [SETUP.md](./SETUP.md) walks through installing Node and
+> getting each API key. You additionally need a Postgres database URL — the
+> quickest is a free [Neon](https://neon.tech) project.
 
 Required environment variables (see `.env.example`):
 
 | Variable | Where used | Notes |
 | --- | --- | --- |
+| `DATABASE_URL` | scripts only | direct/unpooled Postgres URL — used by `db:push` and `db:seed` |
+| `DATABASE_URL_POOLED` | server only | pooled URL used by the app at runtime (falls back to `DATABASE_URL`) |
+| `SESSION_SECRET` | server only | signs the session cookie; any long random string |
 | `FORTYGUARD_API_KEY` | server only | required for live conditions |
 | `GEMINI_API_KEY` | server only | optional — app works via fallback templates without it |
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | client | required for the map picker; the worksite form falls back to manual lat/lng entry without it |
+| `AWS_*`, `S3_BUCKET` | server only | optional S3-compatible storage (org logo, report files) |
+
+## Accounts, data & multi-worksite
+
+State lives in Postgres, not the browser. The shape is a lightweight
+multi-tenant SaaS:
+
+- **Organizations → users → worksites → readings / compliance events.**
+  Isolation is enforced in the query layer (`lib/db/*`) by always filtering on
+  `org_id` — there is no row-level security.
+- **Auth** is a signed JWT in an httpOnly cookie (`lib/auth`), verified at the
+  edge in `proxy.ts` for `/app/**`. Passwords are scrypt-hashed
+  (`lib/auth/password.ts`). This is demo-grade — no email verification, reset,
+  OAuth, or rate limiting.
+- **Conditions** are fetched on demand by `POST /api/worksites/[id]/refresh`,
+  which caches a stored reading for `READING_CACHE_MS` (15 min default) so many
+  open tabs / worksites don't each hit FortyGuard. There is **no background
+  cron** — history accumulates while a monitor tab is open, plus the dashboard's
+  "Refresh all" button.
 
 ## Project structure
 
 ```
 app/
-  page.tsx                 # redirects to /monitor or /worksite
-  worksite/page.tsx         # create/edit worksite (map, workplace, industry)
-  monitor/page.tsx          # main dashboard
-  activity/page.tsx         # compliance event timeline
-  api/environmental/route.ts
-  api/alert/route.ts
-components/
-  MapPicker, ConditionCard, ComplianceAlert, ActionChecklist,
-  ActivityTimeline, RefreshButton, Nav, RuleExplanationPanel,
-  DemoModeSelector, Disclaimer
-hooks/
-  useWorksite, useComplianceEvents, useConditions
+  (marketing)/            # public: landing (/), pricing
+  (auth)/                 # login, signup  (server components; forms in components/auth)
+  app/                    # authed shell + pages
+    page.tsx              #   dashboard
+    worksites/            #   list, new, [id] (monitor), [id]/settings
+    activity, reports, team, settings, billing
+  api/
+    auth/{signup,login,logout}
+    worksites, worksites/[id], worksites/[id]/{refresh,readings,events}
+    events, dashboard, org, org/notifications, alert
+proxy.ts                  # edge auth gate for /app/**
+schema.sql                # database schema (idempotent)
+scripts/                  # db-push.ts, seed.ts
 lib/
-  fortyguard.ts, cal-osha-rules.ts, gemini.ts, fallback-alerts.ts,
-  demo-scenarios.ts, status-style.ts, storage.ts, types.ts
+  db/                     # plain-SQL query modules (postgres.js) + row types
+  auth.ts, auth/session.ts, auth/password.ts
+  fortyguard.ts, cal-osha-rules.ts, compliance-service.ts, gemini.ts,
+  fallback-alerts.ts, demo-scenarios.ts, service-area.ts, types.ts
 ```
 
-## What this MVP deliberately doesn't do
+## Deploy (Vercel)
 
-No employee accounts, no billing, no multi-tenant orgs, no analytics
-dashboards or charts, no external notifications. One supervisor, one
-worksite, local storage. Compliance and worksite state live in the
-browser's localStorage — there is no backend database.
+1. Import the repo in Vercel.
+2. Add every variable from the table above as a project env var
+   (`DATABASE_URL_POOLED` = the Neon `-pooler` host).
+3. From your machine, run `npm run db:push` and `npm run db:seed` once against
+   the same database.
+4. Deploy. `proxy.ts`, all API routes, and the `maxDuration = 120` on the
+   refresh route are picked up automatically.
+
+## Not built (deliberately)
+
+Hardened auth (RBAC, lockout, CSRF), rate limiting, tenant isolation beyond
+`org_id` filtering, background polling / cron, outbound email or SMS delivery,
+observability, and exhaustive rules-engine tests. The FortyGuard timezone
+question and a second-source temperature cross-check are also still open.
 
 ## Regulatory sources
 

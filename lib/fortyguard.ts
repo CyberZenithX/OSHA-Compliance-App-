@@ -44,9 +44,20 @@ import { isWithinServiceArea } from "./service-area.ts";
 export { isWithinServiceArea };
 
 const BASE_URL = process.env.FORTYGUARD_BASE_URL?.replace(/\/+$/, "") || "https://api.fortyguard.com/v1";
-const HTTP_TIMEOUT_MS = 15_000;
+
+function envInt(name: string, fallback: number): number {
+  const raw = Number(process.env[name]);
+  return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+}
+
+// Per-HTTP-request abort timeout.
+const HTTP_TIMEOUT_MS = envInt("FORTYGUARD_HTTP_TIMEOUT_MS", 25_000);
 const POLL_INTERVAL_MS = 2_000;
-const POLL_TIMEOUT_MS = 40_000;
+// How long to keep polling a single submitted task before giving up. Two tasks
+// run per reading (heatmap, then env_params), so the worst-case wall time for
+// fetchCurrentConditions is roughly 2x this — keep the refresh route's
+// `maxDuration` comfortably above that. Override with FORTYGUARD_POLL_TIMEOUT_MS.
+const POLL_TIMEOUT_MS = envInt("FORTYGUARD_POLL_TIMEOUT_MS", 90_000);
 const HEATMAP_AOI_SIDE_METERS = 1_000;
 const METERS_PER_DEGREE_LATITUDE = 111_320;
 const MIN_PLAUSIBLE_CELSIUS = -100;

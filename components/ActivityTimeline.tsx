@@ -1,5 +1,7 @@
 import type { ComplianceEvent } from "@/lib/types";
 
+type TimelineEvent = ComplianceEvent & { worksiteName?: string };
+
 function formatClock(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
@@ -9,7 +11,7 @@ function formatDate(iso: string): string {
 }
 
 type ActivityTimelineProps = {
-  events: ComplianceEvent[];
+  events: TimelineEvent[];
   limit?: number;
 };
 
@@ -38,7 +40,11 @@ export default function ActivityTimeline({ events, limit }: ActivityTimelineProp
                   {formatClock(event.timestamp)} — {event.title}
                 </span>
                 <span className="text-sm text-muted">{event.details}</span>
-                {event.regulation && <span className="text-xs text-muted">{event.regulation}</span>}
+                <span className="text-xs text-muted">
+                  {event.worksiteName ? <span className="font-medium">{event.worksiteName}</span> : null}
+                  {event.worksiteName && event.regulation ? " · " : null}
+                  {event.regulation}
+                </span>
               </div>
             </div>
           </li>

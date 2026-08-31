@@ -1,36 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { clearWorksite, loadWorksite, saveWorksite } from "@/lib/storage";
-import type { Worksite } from "@/lib/types";
+import { apiGet } from "@/lib/api-client";
+import { setLastWorksiteId } from "@/lib/storage";
+import type { WorksiteRow } from "@/lib/db/types";
 
-export function useWorksite() {
-  const [worksite, setWorksiteState] = useState<Worksite | null>(null);
-  const [hydrated, setHydrated] = useState(false);
+export function useWorksite(id: string | null) {
+  const [worksite, setWorksite] = useState<WorksiteRow | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    try {
+      const { worksite } = await apiGet<{ worksite: WorksiteRow }>(`/api/worksites/${id}`);
+      setWorksite(worksite);
+      setError(null);
+      setLastWorksiteId(worksite.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load worksite.");
+      setWorksite(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
-    setWorksiteState(loadWorksite());
-    setHydrated(true);
-  }, []);
+    reload();
+  }, [reload]);
 
-  const setWorksite = useCallback((next: Worksite) => {
-    saveWorksite(next);
-    setWorksiteState(next);
-  }, []);
-
-  const updateWorksite = useCallback((patch: Partial<Worksite>) => {
-    setWorksiteState((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, ...patch };
-      saveWorksite(next);
-      return next;
-    });
-  }, []);
-
-  const removeWorksite = useCallback(() => {
-    clearWorksite();
-    setWorksiteState(null);
-  }, []);
-
-  return { worksite, hydrated, setWorksite, updateWorksite, removeWorksite };
+  return { worksite, loading, error, reload };
 }
