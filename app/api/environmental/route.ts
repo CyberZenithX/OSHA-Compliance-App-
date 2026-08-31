@@ -4,8 +4,8 @@ import type { EnvironmentalResult } from "@/lib/types";
 
 // FortyGuard's submit-then-poll pattern can take a while; give the route
 // room beyond the platform default. On plans that cap function duration
-// below this, lower POLL_MAX_ATTEMPTS in lib/fortyguard.ts to match.
-export const maxDuration = 60;
+// below this, lower POLL_TIMEOUT_MS in lib/fortyguard.ts to match.
+export const maxDuration = 120;
 
 export async function POST(req: NextRequest): Promise<NextResponse<EnvironmentalResult>> {
   let body: unknown;

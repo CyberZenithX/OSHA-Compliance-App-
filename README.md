@@ -47,7 +47,7 @@ until `Completed`). Two of its endpoints are combined to build one current
 reading, because FortyGuard splits "raw temperature" from "derived comfort
 indices" across them:
 
-- **`POST /v1/heatmap`** — submitted with a small (~130m) polygon around the
+- **`POST /v1/heatmap`** — submitted with a metre-derived ~1 km square around the
   worksite pin. Its `stats_data.Temperature_stats.Mean` is the raw
   dry-bulb air temperature in °C. **This is the only value used for the
   outdoor legal threshold** — heat index is never substituted for it.
@@ -55,7 +55,7 @@ indices" across them:
   requires a reference temperature as *input* rather than returning one; the
   heatmap result is passed in, and the response supplies
   `relative_humidity_percent`, `heat_index_celsius`, and
-  `apparent_temperature_celsius`. These are supplemental for outdoor display
+  `wet_bulb_temperature_celsius`. These are supplemental for outdoor display
   and are the metric §3396 uses indoors.
 
 All of this — endpoint paths, auth header (`api-key`), and the

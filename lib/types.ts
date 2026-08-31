@@ -37,6 +37,7 @@ export type EnvironmentalError = {
     | "UPSTREAM_TIMEOUT"
     | "UPSTREAM_ERROR"
     | "UPSTREAM_FAILED_TASK"
+    | "UPSTREAM_NO_DATA"
     | "MALFORMED_RESPONSE"
     | "RATE_LIMITED"
     | "UNKNOWN";

@@ -14,6 +14,10 @@ function minutesAgo(iso: string): number {
   return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 }
 
+function displayNumber(value: number | null): string {
+  return value === null ? "—" : String(Math.round(value));
+}
+
 type ConditionCardProps = {
   worksite: Worksite;
   conditions: EnvironmentalConditions | null;
@@ -59,7 +63,7 @@ export default function ConditionCard({
         {conditions ? (
           <div className="mt-2 flex items-end gap-6">
             <div>
-              <span className="text-5xl font-bold tabular-nums text-foreground">{conditions.temperatureF}°F</span>
+              <span className="text-5xl font-bold tabular-nums text-foreground">{displayNumber(conditions.temperatureF)}°F</span>
               {conditions.source === "demo" && (
                 <span className="ml-2 rounded bg-status-warning px-1.5 py-0.5 align-middle text-xs font-bold text-white">
                   DEMO DATA
@@ -67,8 +71,8 @@ export default function ConditionCard({
               )}
             </div>
             <div className="flex flex-col gap-0.5 pb-1 text-sm text-muted">
-              {conditions.relativeHumidity !== null && <span>{conditions.relativeHumidity}% humidity</span>}
-              {conditions.heatIndexF !== null && <span>Heat Index: {conditions.heatIndexF}°F</span>}
+              {conditions.relativeHumidity !== null && <span>{displayNumber(conditions.relativeHumidity)}% humidity</span>}
+              {conditions.heatIndexF !== null && <span>Heat Index: {displayNumber(conditions.heatIndexF)}°F</span>}
             </div>
           </div>
         ) : (
