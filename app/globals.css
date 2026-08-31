@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f8fa;
+  --surface: #ffffff;
+  --foreground: #14181f;
+  --muted: #5b6472;
+  --border: #e2e5ea;
+  --brand: #0f2a4a;
+  --brand-foreground: #ffffff;
+
+  --status-normal: #0f7a4a;
+  --status-normal-bg: #e9f7ef;
+  --status-normal-border: #b7e4c9;
+
+  --status-warning: #92600a;
+  --status-warning-bg: #fef3e0;
+  --status-warning-border: #f6d78b;
+
+  --status-critical: #b3241c;
+  --status-critical-bg: #fdecea;
+  --status-critical-border: #f3b7b1;
+
+  --status-unavailable: #33394a;
+  --status-unavailable-bg: #eceef2;
+  --status-unavailable-border: #c7cbd4;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+
+  --color-status-normal: var(--status-normal);
+  --color-status-normal-bg: var(--status-normal-bg);
+  --color-status-normal-border: var(--status-normal-border);
+
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-border: var(--status-warning-border);
+
+  --color-status-critical: var(--status-critical);
+  --color-status-critical-bg: var(--status-critical-bg);
+  --color-status-critical-border: var(--status-critical-border);
+
+  --color-status-unavailable: var(--status-unavailable);
+  --color-status-unavailable-bg: var(--status-unavailable-bg);
+  --color-status-unavailable-border: var(--status-unavailable-border);
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
