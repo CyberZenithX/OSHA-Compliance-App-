@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's built-in type-stripping test runner requires the explicit .ts extension.
-import { buildEnvironmentalRequest, buildHeatmapRequest, currentHourUTC, extractHeatmapTemperature, FortyGuardError, parseEnvironmentalResult } from "./fortyguard.ts";
+import { buildEnvironmentalRequest, buildHeatmapRequest, currentHourAtAoi, extractHeatmapTemperature, FortyGuardError, parseEnvironmentalResult } from "./fortyguard.ts";
 
 const riverside = { lat: 33.9806, lon: -117.3755 };
-const dateTime = currentHourUTC(new Date("2026-08-30T20:34:00.000Z"));
+const dateTime = currentHourAtAoi(new Date("2026-08-31T03:34:00.000Z"));
 
 function mapFeature(averageTemperature: unknown, minimum = averageTemperature, maximum = averageTemperature) {
   return {
@@ -39,6 +39,19 @@ function heatmapResult(features: ReturnType<typeof mapFeature>[], statsData: Rec
 function isFortyGuardError(error: unknown, code: FortyGuardError["code"]): boolean {
   return error instanceof FortyGuardError && error.code === code;
 }
+
+test("currentHourAtAoi formats DST-aware California wall time", () => {
+  assert.deepEqual(currentHourAtAoi(new Date("2026-08-31T12:34:00.000Z")), {
+    start_date: "2026-08-31",
+    start_time: "05:00",
+    filter_type: 1,
+  });
+  assert.deepEqual(currentHourAtAoi(new Date("2026-01-15T12:34:00.000Z")), {
+    start_date: "2026-01-15",
+    start_time: "04:00",
+    filter_type: 1,
+  });
+});
 
 test("buildHeatmapRequest creates a closed, metre-derived AOI safely below the plan limit", () => {
   const request = buildHeatmapRequest(riverside.lat, riverside.lon, dateTime);

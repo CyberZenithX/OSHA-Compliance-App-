@@ -26,11 +26,9 @@
  *                            for outdoor display and are the metric used by
  *                            the indoor §3396 rule where applicable.
  *
- * Input date_time is sent in UTC. FortyGuard's docs specify output
- * timezone metadata but do not state the expected input timezone; UTC is
- * used as the documented, unambiguous choice. If FortyGuard expects local
- * time at the coordinate instead, adjust `currentHourUTC()` below — this is
- * the only place that decision is made.
+ * FortyGuard interprets date_time as local time at the queried AOI, confirmed
+ * via support 2026-08-31; do not convert to UTC. The current service area is
+ * California, so local hours use the America/Los_Angeles IANA timezone.
  */
 
 import type { EnvironmentalConditions, EnvironmentalError, EnvironmentalResult } from "./types";
@@ -55,6 +53,8 @@ export const ENVIRONMENTAL_ANALYSES = [
 // also matches the product's CA-only scope and avoids spending API credits
 // on out-of-range pins.
 const CA_BOUNDS = { minLat: 32.0, maxLat: 42.5, minLon: -125.0, maxLon: -113.8 };
+// TODO: Derive the IANA timezone from the AOI if FortyGuard coverage expands beyond California.
+const AOI_TIME_ZONE = "America/Los_Angeles";
 
 export class FortyGuardError extends Error {
   code: EnvironmentalError["code"];
@@ -152,11 +152,27 @@ export function isWithinServiceArea(lat: number, lon: number): boolean {
   );
 }
 
-export function currentHourUTC(now = new Date()): FGDateTime {
-  const iso = now.toISOString(); // e.g. 2026-08-30T14:37:00.000Z
+// FortyGuard interprets date_time as local time at the queried AOI, confirmed via support 2026-08-31 — do not convert to UTC.
+export function currentHourAtAoi(now = new Date()): FGDateTime {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: AOI_TIME_ZONE,
+    calendar: "iso8601",
+    numberingSystem: "latn",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes): string => {
+    const value = parts.find((item) => item.type === type)?.value;
+    if (!value) throw new Error(`Unable to format FortyGuard AOI-local ${type}.`);
+    return value;
+  };
+
   return Object.freeze({
-    start_date: iso.slice(0, 10),
-    start_time: `${iso.slice(11, 13)}:00`,
+    start_date: `${part("year")}-${part("month")}-${part("day")}`,
+    start_time: `${part("hour")}:00`,
     filter_type: 1,
   });
 }
@@ -527,7 +543,7 @@ export async function fetchCurrentConditions(lat: number, lon: number): Promise<
   }
 
   try {
-    const dateTime = currentHourUTC();
+    const dateTime = currentHourAtAoi();
     const tempC = await getAirTemperatureC(lat, lon, dateTime);
     const { humidity, heatIndexC, wetBulbC, observedAt } = await getEnvParams(lat, lon, tempC, dateTime);
 
