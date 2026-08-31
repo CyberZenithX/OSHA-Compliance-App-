@@ -1,6 +1,6 @@
 # Setup & Testing Guide
 
-A step-by-step guide to getting the California Heat Compliance Monitor running
+A step-by-step guide to getting Mercury — the OSHA Heat Compliance App — running
 on your own computer, written for someone who doesn't code.
 
 **Time needed:** about 30–45 minutes, most of it waiting for account signups.

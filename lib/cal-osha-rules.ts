@@ -51,6 +51,14 @@ export type ComplianceInput = {
   industry: Industry;
   conditions: EnvironmentalConditions | null;
   indoorInputs?: IndoorSupervisorInputs;
+  /**
+   * True when new or returning (e.g. back from a 4+ day absence) employees
+   * are on-site. §3395(h)/§3396(h) require closer supervision/observation
+   * during their acclimatization period, independent of which temperature
+   * tier is active — so this appends a standing action rather than changing
+   * status or severity.
+   */
+  acclimatizationWatch?: boolean;
 };
 
 const WATER_ACTION = "Confirm sufficient drinking water is available (at least one quart/employee/hour standard).";
@@ -240,14 +248,20 @@ function evaluateIndoor(
 }
 
 export function evaluateCompliance(input: ComplianceInput): ComplianceResult {
-  const { workplace, industry, conditions, indoorInputs } = input;
+  const { workplace, industry, conditions, indoorInputs, acclimatizationWatch } = input;
 
   if (!conditions || conditions.temperatureF === null) {
     return dataUnavailable();
   }
 
-  if (workplace === "outdoor") {
-    return evaluateOutdoor(conditions, industry);
+  const result = workplace === "outdoor" ? evaluateOutdoor(conditions, industry) : evaluateIndoor(conditions, indoorInputs);
+
+  if (acclimatizationWatch) {
+    result.actions = [
+      ...result.actions,
+      "New or returning employees on-site: provide close observation during their acclimatization period (first 14 days of heat exposure).",
+    ];
   }
-  return evaluateIndoor(conditions, indoorInputs);
+
+  return result;
 }

@@ -1,4 +1,4 @@
-// Shared domain types for the Heat Compliance Monitor.
+// Shared domain types for Mercury — the OSHA Heat Compliance App.
 
 export type Workplace = "outdoor" | "indoor";
 export type Industry = "construction" | "agriculture";
@@ -80,6 +80,9 @@ export type ComplianceEventType =
   | "CONDITION_CHECK"
   | "ALERT_TRIGGERED"
   | "ACTION_ACKNOWLEDGED"
+  /** A single required action from the checklist, confirmed as done by the supervisor. */
+  | "ACTION_COMPLETED"
+  // Retained so records logged by earlier versions still load and export cleanly.
   | "WATER_CONFIRMED"
   | "SHADE_CONFIRMED"
   | "COOLDOWN_LOGGED";

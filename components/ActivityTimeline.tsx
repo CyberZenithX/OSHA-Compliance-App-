@@ -31,8 +31,8 @@ export default function ActivityTimeline({ events, limit }: ActivityTimelineProp
       {rows.map(({ event, dateLabel, showDateHeader }) => {
         return (
           <li key={event.id}>
-            {showDateHeader && <p className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-muted first:mt-0">{dateLabel}</p>}
-            <div className="flex gap-3 border-l-2 border-border py-2 pl-4">
+            {showDateHeader && <p className="mb-1 mt-3 text-xs font-semibold text-muted first:mt-0">{dateLabel}</p>}
+            <div className="flex gap-3 border-l border-border py-2 pl-4">
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-foreground">
                   {formatClock(event.timestamp)} — {event.title}

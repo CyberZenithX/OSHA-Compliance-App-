@@ -13,7 +13,7 @@
   --status-normal-bg: #e9f7ef;
   --status-normal-border: #b7e4c9;
 
-  --status-warning: #92600a;
+  --status-warning: #7a5008;
   --status-warning-bg: #fef3e0;
   --status-warning-border: #f6d78b;
 
@@ -58,4 +58,18 @@
 body {
   background: var(--color-background);
   color: var(--color-foreground);
+}
+
+/* Visible, token-based keyboard focus for every interactive element.
+   The UA default is too low-contrast on dark --brand buttons. */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* UA placeholder gray is ~4.3:1; pin it to the muted token (~5.6:1). */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }

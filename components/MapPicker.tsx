@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { isWithinServiceArea } from "@/lib/service-area";
 
 const CALIFORNIA_CENTER: [number, number] = [-119.4179, 36.7783];
 const CALIFORNIA_BBOX = "-124.6,32.4,-114.0,42.1"; // west,south,east,north
@@ -30,6 +31,13 @@ export default function MapPicker({ latitude, longitude, onChange }: MapPickerPr
   const [mapError, setMapError] = useState<string | null>(null);
   const [draftLat, setDraftLat] = useState(latitude !== null ? String(latitude) : "");
   const [draftLon, setDraftLon] = useState(longitude !== null ? String(longitude) : "");
+
+  // Checked against the real California polygon (lib/service-area.ts) — the
+  // same check fetchCurrentConditions runs server-side before ever calling
+  // FortyGuard — so a pin dropped outside coverage is caught here, at setup
+  // time, instead of silently surfacing as "DATA UNAVAILABLE" every refresh
+  // once the supervisor is already relying on the monitor page.
+  const outsideServiceArea = latitude !== null && longitude !== null && !isWithinServiceArea(latitude, longitude);
 
   function commitDraftCoordinate(kind: "lat" | "lon", rawValue: string) {
     const lat = parseFloat(kind === "lat" ? rawValue : draftLat);
@@ -96,8 +104,8 @@ export default function MapPicker({ latitude, longitude, onChange }: MapPickerPr
     placeMarker(lat, lon);
   }
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSearch(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!query.trim() || !MAPBOX_TOKEN) return;
     setSearching(true);
     try {
@@ -164,18 +172,33 @@ export default function MapPicker({ latitude, longitude, onChange }: MapPickerPr
             ? `Selected: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
             : "Enter both coordinates to continue."}
         </p>
+        {outsideServiceArea && (
+          <p className="mt-2 rounded-md border border-status-critical-border bg-status-critical-bg px-3 py-2 text-sm text-status-critical">
+            This location is outside FortyGuard&apos;s California service area — temperature data will not be
+            available here. Choose a point inside California.
+          </p>
+        )}
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <form onSubmit={handleSearch} className="relative">
+      {/* Not a <form>: this sits inside the Worksite <form>, and nested forms
+          are invalid HTML (causes a hydration error). Enter triggers search. */}
+      <div className="relative">
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              handleSearch();
+            }
+          }}
           placeholder="Search a California location…"
+          aria-label="Search a California location"
           className="w-full rounded-md border border-border bg-surface px-3 py-2 pr-16 text-sm text-foreground shadow-sm"
         />
         {searching && <span className="absolute right-3 top-2.5 text-xs text-muted">Searching…</span>}
@@ -194,7 +217,7 @@ export default function MapPicker({ latitude, longitude, onChange }: MapPickerPr
             ))}
           </ul>
         )}
-      </form>
+      </div>
 
       <div ref={mapContainerRef} className="h-72 w-full overflow-hidden rounded-lg border border-border" />
 
@@ -205,6 +228,12 @@ export default function MapPicker({ latitude, longitude, onChange }: MapPickerPr
           ? `Selected: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
           : "Click the map to drop a pin, or search above."}
       </p>
+      {outsideServiceArea && (
+        <p className="rounded-md border border-status-critical-border bg-status-critical-bg px-3 py-2 text-sm text-status-critical">
+          This location is outside FortyGuard&apos;s California service area — temperature data will not be
+          available here. Choose a point inside California.
+        </p>
+      )}
     </div>
   );
 }

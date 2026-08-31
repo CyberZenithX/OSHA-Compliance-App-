@@ -7,6 +7,7 @@ import Nav from "@/components/Nav";
 import Disclaimer from "@/components/Disclaimer";
 import { useWorksite } from "@/hooks/useWorksite";
 import { newId } from "@/lib/storage";
+import { isWithinServiceArea } from "@/lib/service-area";
 import type { Industry, Workplace } from "@/lib/types";
 
 function Card({
@@ -24,11 +25,20 @@ function Card({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={selected}
       className={`flex-1 rounded-lg border-2 p-4 text-left transition-colors ${
         selected ? "border-brand bg-brand/5" : "border-border bg-surface hover:bg-background"
       }`}
     >
-      <span className="text-base font-semibold text-foreground">{label}</span>
+      <span className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+        <span
+          aria-hidden="true"
+          className={`text-sm text-brand ${selected ? "visible" : "invisible"}`}
+        >
+          ✓
+        </span>
+        {label}
+      </span>
       <p className="mt-1 text-sm text-muted">{description}</p>
     </button>
   );
@@ -59,7 +69,9 @@ export default function WorksitePage() {
 
   if (!hydrated) return null;
 
-  const isValid = name.trim().length > 0 && latitude !== null && longitude !== null;
+  const hasLocation = latitude !== null && longitude !== null;
+  const outsideServiceArea = hasLocation && !isWithinServiceArea(latitude, longitude);
+  const isValid = name.trim().length > 0 && hasLocation && !outsideServiceArea;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -115,8 +127,8 @@ export default function WorksitePage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-foreground">Workplace</label>
+          <fieldset>
+            <legend className="text-sm font-semibold text-foreground">Workplace</legend>
             <div className="mt-2 flex gap-3">
               <Card
                 label="Outdoor"
@@ -131,10 +143,10 @@ export default function WorksitePage() {
                 onClick={() => setWorkplace("indoor")}
               />
             </div>
-          </div>
+          </fieldset>
 
-          <div>
-            <label className="block text-sm font-semibold text-foreground">Industry</label>
+          <fieldset>
+            <legend className="text-sm font-semibold text-foreground">Industry</legend>
             <div className="mt-2 flex gap-3">
               <Card
                 label="Construction"
@@ -149,7 +161,7 @@ export default function WorksitePage() {
                 onClick={() => setIndustry("agriculture")}
               />
             </div>
-          </div>
+          </fieldset>
 
           {workplace === "indoor" && (
             <div className="rounded-lg border border-border bg-surface p-4">
@@ -173,13 +185,30 @@ export default function WorksitePage() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={!isValid}
-            className="rounded-md bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {worksite ? "Save Changes" : "Start Monitoring"}
-          </button>
+          <div>
+            <button
+              type="submit"
+              disabled={!isValid}
+              className="min-h-11 rounded-md bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {worksite ? "Save Changes" : "Start Monitoring"}
+            </button>
+            {outsideServiceArea ? (
+              <p className="mt-2 text-sm text-status-critical">
+                Pick a location inside California to continue — see the warning above.
+              </p>
+            ) : (
+              !isValid && (
+                <p className="mt-2 text-sm text-muted">
+                  {name.trim().length === 0 && !hasLocation
+                    ? "Add a worksite name and pick a location to continue."
+                    : name.trim().length === 0
+                      ? "Add a worksite name to continue."
+                      : "Pick a location on the map to continue."}
+                </p>
+              )
+            )}
+          </div>
         </form>
       </main>
       <Disclaimer />
@@ -207,8 +236,9 @@ function YesNoQuestion({
           <button
             key={opt.label}
             type="button"
+            aria-pressed={value === opt.v}
             onClick={() => onChange(opt.v)}
-            className={`rounded-md border px-3 py-1 text-sm font-medium ${
+            className={`min-h-11 rounded-md border px-4 py-1 text-sm font-medium ${
               value === opt.v ? "border-brand bg-brand text-brand-foreground" : "border-border bg-background text-foreground"
             }`}
           >

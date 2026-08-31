@@ -1,4 +1,4 @@
-# California Heat Compliance Monitor
+# Mercury — OSHA Heat Compliance App
 
 A lean, hackathon-ready web app that helps a single worksite supervisor monitor
 heat conditions and know exactly what Cal/OSHA requires them to do about it.

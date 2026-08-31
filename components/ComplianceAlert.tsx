@@ -1,21 +1,15 @@
 "use client";
 
 import { getStatusStyle } from "@/lib/status-style";
-import type { AlertMessage, ComplianceResult, Workplace } from "@/lib/types";
+import type { AlertMessage, ComplianceResult } from "@/lib/types";
 
 type ComplianceAlertProps = {
   result: ComplianceResult;
   alert: AlertMessage | null;
   alertLoading: boolean;
   conditionsLoading: boolean;
-  workplace: Workplace;
   acknowledged: boolean;
   onAcknowledge: () => void;
-  waterConfirmed: boolean;
-  onConfirmWater: () => void;
-  shadeConfirmed: boolean;
-  onConfirmShade: () => void;
-  onLogCooldown?: () => void;
   onShowWhy: () => void;
 };
 
@@ -31,19 +25,11 @@ export default function ComplianceAlert({
   alert,
   alertLoading,
   conditionsLoading,
-  workplace,
   acknowledged,
   onAcknowledge,
-  waterConfirmed,
-  onConfirmWater,
-  shadeConfirmed,
-  onConfirmShade,
-  onLogCooldown,
   onShowWhy,
 }: ComplianceAlertProps) {
   const style = getStatusStyle(result);
-  const showShadeAction = result.status !== "DATA_UNAVAILABLE" && result.status !== "NORMAL";
-  const shadeLabel = workplace === "indoor" ? "Cool-down area confirmed" : "Shade confirmed";
 
   // DATA_UNAVAILABLE covers two different situations: a fetch is still in
   // flight (waiting on FortyGuard to reply) or every attempt has genuinely
@@ -55,18 +41,25 @@ export default function ComplianceAlert({
 
   return (
     <section className={`rounded-xl border p-5 ${style.bg} ${style.border}`}>
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Current Status</h2>
-        <button type="button" onClick={onShowWhy} className={`text-sm font-medium underline ${style.text}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-muted">Current status</p>
+        <button
+          type="button"
+          onClick={onShowWhy}
+          className={`shrink-0 py-1 text-sm font-medium underline ${style.text}`}
+        >
           Why am I seeing this?
         </button>
       </div>
 
       <div className="mt-2 flex items-center gap-2">
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${style.badge}`}>
+        <span
+          aria-hidden="true"
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${style.badge}`}
+        >
           {icon}
         </span>
-        <h3 className={`text-2xl font-bold ${style.text}`}>{title}</h3>
+        <h2 className={`text-2xl font-bold ${style.text}`}>{title}</h2>
       </div>
 
       {result.status !== "DATA_UNAVAILABLE" && (
@@ -83,7 +76,7 @@ export default function ComplianceAlert({
       )}
 
       <div className="mt-3 rounded-lg bg-surface p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Recommended action</p>
+        <p className="text-sm font-semibold text-muted">Recommended action</p>
         <p className="mt-1 text-base text-foreground">
           {isWaitingForFirstReading
             ? "Waiting for FortyGuard to return current temperature. No compliance determination can be made until it replies."
@@ -103,41 +96,19 @@ export default function ComplianceAlert({
       )}
 
       {result.status !== "DATA_UNAVAILABLE" && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
             type="button"
             onClick={onAcknowledge}
             disabled={acknowledged}
-            className="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-brand-foreground disabled:opacity-50"
+            className="min-h-11 rounded-md bg-brand px-4 py-1.5 text-sm font-medium text-brand-foreground disabled:opacity-50"
           >
-            {acknowledged ? "Acknowledged" : "Acknowledge"}
+            {acknowledged ? "Alert acknowledged ✓" : "Acknowledge alert"}
           </button>
-          <button
-            type="button"
-            onClick={onConfirmWater}
-            disabled={waterConfirmed}
-            className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground disabled:opacity-50"
-          >
-            {waterConfirmed ? "Water confirmed ✓" : "Water confirmed"}
-          </button>
-          {showShadeAction && (
-            <button
-              type="button"
-              onClick={onConfirmShade}
-              disabled={shadeConfirmed}
-              className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground disabled:opacity-50"
-            >
-              {shadeConfirmed ? `${shadeLabel} ✓` : shadeLabel}
-            </button>
-          )}
-          {onLogCooldown && (
-            <button
-              type="button"
-              onClick={onLogCooldown}
-              className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground"
-            >
-              Log 10-min cooldown
-            </button>
+          {!acknowledged && (
+            <span className="text-sm text-muted">
+              Confirms you&apos;ve seen this. Log the individual steps in the checklist below.
+            </span>
           )}
         </div>
       )}

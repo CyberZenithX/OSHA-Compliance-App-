@@ -9,9 +9,11 @@ import ActionChecklist from "@/components/ActionChecklist";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import RuleExplanationPanel from "@/components/RuleExplanationPanel";
 import DemoModeSelector from "@/components/DemoModeSelector";
+import AcclimatizationToggle from "@/components/AcclimatizationToggle";
 import { useWorksite } from "@/hooks/useWorksite";
 import { useComplianceEvents } from "@/hooks/useComplianceEvents";
 import { useConditions } from "@/hooks/useConditions";
+import { useAlertNotifications } from "@/hooks/useAlertNotifications";
 import { evaluateCompliance } from "@/lib/cal-osha-rules";
 import { buildFallbackAlert } from "@/lib/fallback-alerts";
 import { getDemoScenario } from "@/lib/demo-scenarios";
@@ -28,8 +30,8 @@ export default function MonitorPage() {
   const [alert, setAlert] = useState<AlertMessage | null>(null);
   const [alertLoading, setAlertLoading] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [waterConfirmed, setWaterConfirmed] = useState(false);
-  const [shadeConfirmed, setShadeConfirmed] = useState(false);
+  const [confirmedActions, setConfirmedActions] = useState<string[]>([]);
+  const [acclimatizationWatch, setAcclimatizationWatch] = useState(false);
 
   const alertSignatureRef = useRef<string | null>(null);
   const loggedSignatureRef = useRef<string | null>(null);
@@ -53,11 +55,14 @@ export default function MonitorPage() {
         indoorInputs: worksite
           ? { heatRestrictiveClothing: worksite.heatRestrictiveClothing, highRadiantHeatArea: worksite.highRadiantHeatArea }
           : undefined,
+        acclimatizationWatch,
       }),
-    [effectiveWorkplace, effectiveIndustry, conditions, worksite],
+    [effectiveWorkplace, effectiveIndustry, conditions, worksite, acclimatizationWatch],
   );
 
   const signature = `${result.status}|${result.regulation}|${result.severity}|${result.missingInputs?.join(",") ?? ""}`;
+
+  useAlertNotifications(result, signature, worksite?.name ?? "");
 
   // Log a CONDITION_CHECK event whenever a fresh reading comes in.
   useEffect(() => {
@@ -79,8 +84,7 @@ export default function MonitorPage() {
     if (result.status === "DATA_UNAVAILABLE") return;
 
     setAcknowledged(false);
-    setWaterConfirmed(false);
-    setShadeConfirmed(false);
+    setConfirmedActions([]);
 
     if (loggedSignatureRef.current !== signature && result.status !== "NORMAL") {
       logEvent({
@@ -137,42 +141,45 @@ export default function MonitorPage() {
     logEvent({ type: "ACTION_ACKNOWLEDGED", title: "Supervisor acknowledged alert", details: result.title });
   }
 
-  function handleConfirmWater() {
-    setWaterConfirmed(true);
+  function logActionCompleted(action: string) {
     logEvent({
-      type: "WATER_CONFIRMED",
-      title: "Water availability confirmed",
-      details: "Supervisor confirmed sufficient drinking water is available.",
-      regulation: "8 CCR §3395(c)",
+      type: "ACTION_COMPLETED",
+      title: "Required action confirmed",
+      details: action,
+      regulation: result.regulation || undefined,
+      temperatureF: result.primaryValueF,
     });
   }
 
-  function handleConfirmShade() {
-    setShadeConfirmed(true);
-    const isIndoor = effectiveWorkplace === "indoor";
-    logEvent({
-      type: "SHADE_CONFIRMED",
-      title: isIndoor ? "Cool-down area confirmed" : "Shade availability confirmed",
-      details: isIndoor ? "Supervisor confirmed a cool-down area is available." : "Supervisor confirmed shade is available.",
-      regulation: result.regulation,
-    });
+  function handleConfirmAction(action: string) {
+    if (confirmedActions.includes(action)) return;
+    setConfirmedActions((prev) => [...prev, action]);
+    logActionCompleted(action);
   }
 
-  function handleLogCooldown() {
-    logEvent({
-      type: "COOLDOWN_LOGGED",
-      title: "10-minute cool-down rest logged",
-      details: "Preventative cool-down rest completed for agricultural high-heat conditions.",
-      regulation: "8 CCR §3395(e)(6)",
-    });
+  function handleConfirmAllActions() {
+    const remaining = result.actions.filter((action) => !confirmedActions.includes(action));
+    if (remaining.length === 0) return;
+    setConfirmedActions((prev) => [...prev, ...remaining]);
+    remaining.forEach(logActionCompleted);
+  }
+
+  function handleAcclimatizationChange(checked: boolean) {
+    setAcclimatizationWatch(checked);
+    if (checked) {
+      logEvent({
+        type: "ACTION_ACKNOWLEDGED",
+        title: "Acclimatization watch enabled",
+        details: "Supervisor indicated new or returning employees are on-site; close observation is required.",
+        regulation: effectiveWorkplace === "indoor" ? "8 CCR §3396(h)" : "8 CCR §3395(h)",
+      });
+    }
   }
 
   return (
     <div className="flex flex-1 flex-col pb-16 sm:pb-0">
       <Nav />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
-        <DemoModeSelector activeScenarioId={demoScenarioId} onSelect={setDemoScenarioId} />
-
         <ConditionCard
           worksite={worksite}
           conditions={conditions}
@@ -189,22 +196,23 @@ export default function MonitorPage() {
           alert={alert}
           alertLoading={alertLoading}
           conditionsLoading={loading}
-          workplace={effectiveWorkplace}
           acknowledged={acknowledged}
           onAcknowledge={handleAcknowledge}
-          waterConfirmed={waterConfirmed}
-          onConfirmWater={handleConfirmWater}
-          shadeConfirmed={shadeConfirmed}
-          onConfirmShade={handleConfirmShade}
-          onLogCooldown={result.status === "AGRICULTURE_HIGH_HEAT" ? handleLogCooldown : undefined}
           onShowWhy={() => setShowWhy(true)}
         />
 
-        <ActionChecklist result={result} />
+        <ActionChecklist
+          result={result}
+          confirmedActions={confirmedActions}
+          onConfirmAction={handleConfirmAction}
+          onConfirmAll={handleConfirmAllActions}
+        />
+
+        <AcclimatizationToggle checked={acclimatizationWatch} onChange={handleAcclimatizationChange} />
 
         <section className="rounded-xl border border-border bg-surface p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Recent Activity</h2>
+            <h2 className="text-sm font-semibold text-foreground">Recent activity</h2>
             <Link href="/activity" className="text-sm font-medium text-brand underline">
               View all
             </Link>
@@ -213,6 +221,8 @@ export default function MonitorPage() {
             <ActivityTimeline events={events} limit={5} />
           </div>
         </section>
+
+        <DemoModeSelector activeScenarioId={demoScenarioId} onSelect={setDemoScenarioId} />
       </main>
 
       {showWhy && <RuleExplanationPanel result={result} onClose={() => setShowWhy(false)} />}

@@ -14,9 +14,11 @@ export default function Nav() {
 
   return (
     <>
-      <header className="hidden border-b border-border bg-surface sm:block">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-3">
-          <span className="text-sm font-semibold tracking-wide text-brand">HEAT COMPLIANCE MONITOR</span>
+      <header className="hidden border-b border-border bg-surface sm:block print:hidden">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3 sm:px-6">
+          <span className="text-sm font-semibold tracking-wide text-brand">
+            MERCURY <span className="font-normal text-muted">· OSHA Heat Compliance</span>
+          </span>
           <nav className="flex gap-1">
             {LINKS.map((link) => (
               <Link
@@ -33,12 +35,12 @@ export default function Nav() {
         </div>
       </header>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-surface sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-surface sm:hidden print:hidden">
         {LINKS.map((link) => (
           <Link
             key={link.href}
             href={link.href}
-            className={`flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${
+            className={`flex flex-1 flex-col items-center gap-0.5 py-3 text-xs font-medium ${
               pathname === link.href ? "text-brand" : "text-muted"
             }`}
           >

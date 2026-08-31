@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "California Heat Compliance Monitor",
+  title: "Mercury — OSHA Heat Compliance App",
   description: "Live worksite conditions, deterministic Cal/OSHA heat rules, and timestamped supervisor action.",
 };
 

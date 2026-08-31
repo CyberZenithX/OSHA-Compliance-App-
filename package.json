@@ -1,5 +1,5 @@
 {
-  "name": "osha-heat-compliance-monitor",
+  "name": "mercury-osha-heat-compliance-app",
   "version": "0.1.0",
   "private": true,
   "scripts": {

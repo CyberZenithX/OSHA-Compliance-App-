@@ -1,7 +1,17 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import RefreshButton from "./RefreshButton";
 import type { EnvironmentalConditions, EnvironmentalError, Worksite } from "@/lib/types";
+
+// FortyGuard's submit-then-poll pattern (lib/fortyguard.ts) runs two
+// sequential tasks — heatmap, then env_params — each with up to a 40s poll
+// timeout, so a single refresh can legitimately take the better part of a
+// minute. A static "Fetching temperature…" with no sense of elapsed time
+// reads as hung well before it actually is; ticking seconds and an
+// escalating hint fix that without needing the API route to stream
+// real per-step progress.
+const SLOW_FETCH_HINT_SECONDS = 15;
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
@@ -41,6 +51,17 @@ export default function ConditionCard({
 }: ConditionCardProps) {
   const mapUrl = staticMapUrl(worksite.latitude, worksite.longitude);
 
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  useEffect(() => {
+    if (!loading) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const start = Date.now();
+    const interval = setInterval(() => setElapsedSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(interval);
+  }, [loading]);
+
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
       <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -58,7 +79,7 @@ export default function ConditionCard({
       </div>
 
       <div className="p-5">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Current Conditions</h2>
+        <h2 className="text-sm font-semibold text-foreground">Current conditions</h2>
 
         {conditions ? (
           <div className="mt-2 flex items-end gap-6">
@@ -78,7 +99,14 @@ export default function ConditionCard({
         ) : loading ? (
           // A fetch is in flight and no reading exists yet (first load, or every
           // attempt so far has failed) — this is a wait, not an unavailability.
-          <p className="mt-2 text-2xl font-semibold text-muted">Fetching temperature…</p>
+          <div className="mt-2">
+            <p className="text-2xl font-semibold text-muted">Fetching temperature{elapsedSeconds > 0 ? ` (${elapsedSeconds}s)` : "…"}</p>
+            {elapsedSeconds >= SLOW_FETCH_HINT_SECONDS && (
+              <p className="mt-1 text-sm text-muted">
+                Still waiting on FortyGuard — this can take up to a minute.
+              </p>
+            )}
+          </div>
         ) : (
           <p className="mt-2 text-2xl font-semibold text-status-unavailable">No current reading</p>
         )}
@@ -99,7 +127,7 @@ export default function ConditionCard({
             <button
               type="button"
               onClick={onRetry}
-              className="mt-2 rounded-md bg-status-unavailable px-3 py-1.5 text-sm font-medium text-white"
+              className="mt-2 min-h-11 rounded-md bg-status-unavailable px-4 py-1.5 text-sm font-medium text-white"
             >
               Retry
             </button>

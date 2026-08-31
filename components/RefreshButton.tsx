@@ -44,7 +44,7 @@ export default function RefreshButton({ onRefresh, loading, lastUpdated, nextRef
         type="button"
         onClick={onRefresh}
         disabled={loading}
-        className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-11 shrink-0 rounded-md border border-border bg-surface px-4 py-1.5 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? "Refreshing…" : "Refresh now"}
       </button>
